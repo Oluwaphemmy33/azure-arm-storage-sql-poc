@@ -1,0 +1,37 @@
+name: Deploy all
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [storage, sql, all]
+        default: storage
+      mode:
+        type: choice
+        options: [validate, preview, deploy]
+        default: preview
+permissions:
+  contents: read
+concurrency:
+  group: femi-storage-sql
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Validate, preview or deploy
+        env:
+          MODE: ${{ inputs.mode }}
+          TARGET: ${{ inputs.target }}
+          SQL_ADMIN_PASSWORD: ${{ secrets.SQL_ADMIN_PASSWORD }}
+        run: |
+          if [[ "$TARGET" == all ]]; then
+            bash scripts/deploy.sh storage "$MODE"
+            bash scripts/deploy.sh sql "$MODE"
+          else
+            bash scripts/deploy.sh "$TARGET" "$MODE"
+          fi
